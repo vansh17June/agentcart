@@ -1,0 +1,147 @@
+@import "tailwindcss";
+
+/*
+  AgentCart design tokens.
+
+  Palette (named, deliberate — not a generic template default):
+    --bg-void        #0A0B0E   base canvas, almost-black with a hint of blue
+    --bg-surface     #14161C   card/panel surface
+    --bg-elevated    #1B1E27   modals, popovers, anything "lifted"
+    --text-primary   #F4F5F7
+    --text-muted     #8B93A6
+    --accent-primary #5B8DEF   commerce / trust — CTAs, links, primary data
+    --accent-violet  #8B7CF6   AI / intelligence — reasoning steps, AI badges
+    --accent-success #34D399
+    --accent-warning #FBBF24
+    --accent-danger  #F87171
+
+  Type: a single geometric grotesk (system stack) carries both display and
+  body copy — but at two very different jobs: tight, heavy tracking for
+  headlines, relaxed for body. A monospace face is reserved ONLY for
+  numbers (prices, match scores, stats) — a fintech-dashboard tell that
+  numbers are precise, computed values, not prose.
+*/
+
+:root {
+  --bg-void: #0a0b0e;
+  --bg-surface: #14161c;
+  --bg-elevated: #1b1e27;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text-primary: #f4f5f7;
+  --text-muted: #8b93a6;
+  --text-faint: #565c6b;
+
+  --accent-primary: #5b8def;
+  --accent-primary-soft: rgba(91, 141, 239, 0.14);
+  --accent-violet: #8b7cf6;
+  --accent-violet-soft: rgba(139, 124, 246, 0.14);
+  --accent-success: #34d399;
+  --accent-success-soft: rgba(52, 211, 153, 0.14);
+  --accent-warning: #fbbf24;
+  --accent-warning-soft: rgba(251, 191, 36, 0.14);
+  --accent-danger: #f87171;
+  --accent-danger-soft: rgba(248, 113, 113, 0.14);
+
+  --font-display:
+    ui-sans-serif, "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-body: var(--font-display);
+  --font-mono:
+    ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", "JetBrains Mono",
+    monospace;
+
+  --background: var(--bg-void);
+  --foreground: var(--text-primary);
+}
+
+@theme inline {
+  --color-void: var(--bg-void);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-text-primary: var(--text-primary);
+  --color-text-muted: var(--text-muted);
+  --color-text-faint: var(--text-faint);
+  --color-accent-primary: var(--accent-primary);
+  --color-accent-violet: var(--accent-violet);
+  --color-accent-success: var(--accent-success);
+  --color-accent-warning: var(--accent-warning);
+  --color-accent-danger: var(--accent-danger);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-mono);
+}
+
+* {
+  border-color: var(--border-subtle);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body);
+  letter-spacing: -0.011em;
+}
+
+/* Ambient backdrop used behind the landing hero and demo screens — a very
+   quiet radial wash, never a loud gradient blob. */
+.ambient-glow {
+  background:
+    radial-gradient(60% 50% at 15% 0%, rgba(91, 141, 239, 0.10), transparent 60%),
+    radial-gradient(50% 40% at 85% 10%, rgba(139, 124, 246, 0.08), transparent 60%),
+    var(--bg-void);
+}
+
+.glass-surface {
+  background: rgba(20, 22, 28, 0.6);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-subtle);
+}
+
+.data-figure {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.glow-node {
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    0 0 24px -4px var(--accent-primary);
+}
+
+/* Scrollbar — quiet, not the browser default */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,208 @@
+// AgentCart — Prisma schema
+// SQLite is used for local/hackathon simplicity. Swap `provider` to "postgresql"
+// and set DATABASE_URL to a Postgres connection string for production use —
+// the schema below is written to be portable across both.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ---------------------------------------------------------------------------
+// Catalog
+// ---------------------------------------------------------------------------
+
+model Product {
+  id                 String   @id @default(cuid())
+  name               String
+  description        String
+  category           String
+  price              Int      // paise (INR minor unit) — deterministic, backend-owned
+  cost               Int      // paise — used for margin calc, never sent to client
+  rating              Float
+  ratingCount        Int      @default(0)
+  image              String
+  attributes         String   // JSON-encoded key/value spec map (battery, ANC, size, ...)
+  tags               String   // JSON-encoded string[]
+  compatibleProductIds String  @default("[]") // JSON-encoded string[] of complementary Product ids
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  inventory      Inventory?
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
+  recommendations Recommendation[]
+
+  @@index([category])
+}
+
+model Inventory {
+  id        String   @id @default(cuid())
+  productId String   @unique
+  product   Product  @relation(fields: [productId], references: [id])
+  stock     Int
+  updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Users & Sessions
+// ---------------------------------------------------------------------------
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  createdAt DateTime @default(now())
+
+  sessions ShoppingSession[]
+  carts    Cart[]
+  orders   Order[]
+}
+
+model ShoppingSession {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  startedAt     DateTime @default(now())
+  endedAt       DateTime?
+  intentScore   Int      @default(0)   // 0-100, heuristic — see lib/analytics
+  intentLabel   String   @default("LOW") // LOW | MEDIUM | HIGH
+  experimentId  String?
+  experiment    Experiment? @relation(fields: [experimentId], references: [id])
+
+  events        AuditEvent[]
+  experimentEvents ExperimentEvent[]
+  carts         Cart[]
+}
+
+// ---------------------------------------------------------------------------
+// Cart / Checkout / Orders
+// ---------------------------------------------------------------------------
+
+model Cart {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  sessionId   String?
+  session     ShoppingSession? @relation(fields: [sessionId], references: [id])
+  status      String   @default("OPEN") // OPEN | CHECKED_OUT | ABANDONED
+  recoveryAttempts Int @default(0) // capped at 1 for the hackathon demo (see lib/commerce/cartRecovery.ts)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items       CartItem[]
+  orders      Order[]
+}
+
+model CartItem {
+  id        String  @id @default(cuid())
+  cartId    String
+  cart      Cart    @relation(fields: [cartId], references: [id])
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int     @default(1)
+  isBundleAddon Boolean @default(false)
+  unitPriceSnapshot Int // paise, snapshotted at add-time; re-validated at checkout
+
+  @@index([cartId])
+}
+
+model Order {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  cartId      String
+  cart        Cart     @relation(fields: [cartId], references: [id])
+  status      String   @default("PENDING") // PENDING | PAID | FAILED | CANCELLED
+  subtotal    Int      // paise
+  discount    Int      @default(0)
+  total       Int      // paise — server-computed, authoritative
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items    OrderItem[]
+  payments Payment[]
+}
+
+model OrderItem {
+  id         String  @id @default(cuid())
+  orderId    String
+  order      Order   @relation(fields: [orderId], references: [id])
+  productId  String
+  product    Product @relation(fields: [productId], references: [id])
+  quantity   Int
+  unitPrice  Int // paise, price at time of order — immutable
+  isBundleAddon Boolean @default(false)
+}
+
+model Payment {
+  id                  String   @id @default(cuid())
+  orderId             String
+  order               Order    @relation(fields: [orderId], references: [id])
+  razorpayOrderId     String?
+  razorpayPaymentId   String?
+  razorpaySignature   String?
+  amount              Int      // paise
+  status              String   @default("CREATED") // CREATED | SUCCESS | FAILED
+  failureReason        String?
+  createdAt           DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// AI / Recommendations / Audit
+// ---------------------------------------------------------------------------
+
+model Recommendation {
+  id           String   @id @default(cuid())
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id])
+  sessionId    String?
+  matchScore   Int      // 0-100, computed deterministically from structured attributes
+  reasons      String   // JSON-encoded string[]
+  createdAt    DateTime @default(now())
+}
+
+model AuditEvent {
+  id         String   @id @default(cuid())
+  sessionId  String?
+  session    ShoppingSession? @relation(fields: [sessionId], references: [id])
+  timestamp  DateTime @default(now())
+  actor      String   // "AI Buyer" | "Merchant Agent" | "Payment Guard" | "Razorpay" | "User" | "System"
+  event      String   // short event name, e.g. "Intent detected"
+  input      String?  // JSON-encoded
+  decision   String?
+  reason     String?
+  tool       String?
+  result     String?
+  riskStatus String   @default("OK") // OK | BLOCKED | WARNING
+
+  @@index([sessionId])
+}
+
+// ---------------------------------------------------------------------------
+// A/B Experiment (synthetic evaluation)
+// ---------------------------------------------------------------------------
+
+model Experiment {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+
+  sessions ShoppingSession[]
+  events   ExperimentEvent[]
+}
+
+model ExperimentEvent {
+  id           String   @id @default(cuid())
+  experimentId String
+  experiment   Experiment @relation(fields: [experimentId], references: [id])
+  sessionId    String?
+  session      ShoppingSession? @relation(fields: [sessionId], references: [id])
+  group        String   // CONTROL | TREATMENT
+  metric       String   // e.g. "conversion", "aov", "upsell_accepted"
+  value        Float
+  createdAt    DateTime @default(now())
+}
