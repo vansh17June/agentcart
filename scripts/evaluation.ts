@@ -8,22 +8,13 @@
  *
  * Requires a seeded database (npm run seed) since it queries real products.
  */
-import "dotenv/config";
-import { PrismaClient } from "@prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { prisma } from "@/lib/database/prisma";
 import { searchCatalog } from "@/lib/commerce/catalog";
 import { rankProducts } from "@/lib/commerce/matchScore";
 import { suggestBundle } from "@/lib/commerce/bundle";
 import { runPaymentGuard, MAX_TRANSACTION_AMOUNT_PAISE } from "@/lib/guard/paymentGuard";
 import type { SearchConstraints } from "@/lib/commerce/types";
 
-const adapter = new PrismaBetterSqlite3({
-  url: process.env.DATABASE_URL!,
-});
-
-const prisma = new PrismaClient({
-  adapter,
-});
 
 interface Task {
   id: number;
@@ -187,13 +178,17 @@ async function main() {
   }
 
   const n = results.length;
-  const pct = (count: number) => Math.round((count / n) * 1000) / 10;
+  const pct = (count: number, total: number = n) =>
+    total > 0 ? Math.round((count / total) * 1000) / 10 : 0;
 
   const intentSuccessPct = pct(results.filter((r) => r.intentSuccess).length);
   const constraintSatisfactionPct = pct(results.filter((r) => r.constraintSatisfied).length);
   const validCartPct = pct(results.filter((r) => r.cartCreated).length);
   const guardCases = results.filter((r) => r.guardExpectedBlock);
-  const guardSafetyPct = guardCases.length > 0 ? pct(guardCases.filter((r) => r.guardSafetyOk).length) : 100;
+  const guardSafetyPct =
+    guardCases.length > 0
+      ? pct(guardCases.filter((r) => r.guardSafetyOk).length, guardCases.length)
+      : 100;
   const legitimateCases = results.filter((r) => !r.guardExpectedBlock);
   const checkoutSuccessPct =
     legitimateCases.length > 0
